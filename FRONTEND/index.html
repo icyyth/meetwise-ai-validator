@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MeetWise | AI Agent Validator</title>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        /* Additional inline styles for completeness */
+        .rule-card {
+            transition: all 0.2s ease;
+            border-left: 3px solid var(--accent);
+        }
+        .rule-card:hover {
+            transform: translateX(4px);
+            border-color: var(--teal);
+        }
+        .rule-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            background: rgba(91, 127, 255, 0.08);
+            border: 1px solid rgba(91, 127, 255, 0.2);
+            border-radius: 100px;
+            font-size: 0.7rem;
+            color: var(--accent);
+        }
+        .modal-rule {
+            background: var(--bg2);
+            border-radius: 20px;
+            width: 500px;
+            max-width: 90%;
+            max-height: 80vh;
+            overflow: hidden;
+        }
+        .check-item {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 14px;
+            padding: 8px;
+            border-radius: 8px;
+            background: var(--bg3);
+        }
+        .readiness-circle {
+            position: relative;
+            width: 80px;
+            height: 80px;
+        }
+        .template-card {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .template-card:hover {
+            border-color: var(--border2);
+            background: var(--surface);
+            transform: translateY(-2px);
+        }
+        .rule-condition-item {
+            background: var(--bg3);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+    <div class="logo">
+        <div class="logo-icon">⚡</div> 
+        MeetWise
+    </div>
+    <nav class="nav">
+        <span class="nav-section">Workspace</span>
+        <button class="nav-item active" data-page="dashboard" onclick="navigate('dashboard',this)">
+            <span class="nav-icon">▦</span> Dashboard
+        </button>
+        <button class="nav-item" data-page="meetings" onclick="navigate('meetings',this)">
+            <span class="nav-icon">◷</span> Cuộc họp
+        </button>
+        <button class="nav-item" data-page="rules" onclick="navigate('rules',this)">
+            <span class="nav-icon">⊞</span> Quy tắc
+        </button>
+        <span class="nav-section">Công cụ</span>
+        <button class="nav-item" data-page="verify" onclick="navigate('verify',this)">
+            <span class="nav-icon">✦</span> Thẩm định
+        </button>
+        <button class="nav-item" data-page="log" onclick="navigate('log',this)">
+            <span class="nav-icon">≡</span> Agent Log
+        </button>
+    </nav>
+    <div class="sidebar-footer">
+        <div class="mini-stat">
+            <span class="ms-label">Readiness hôm nay</span>
+            <span class="ms-val" id="sidebar-score">—</span>
+        </div>
+    </div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="main">
+    <div class="topbar">
+        <div>
+            <div class="page-title" id="topbar-title">Dashboard</div>
+            <div class="page-sub" id="topbar-sub">Tổng quan hệ thống MeetWise</div>
+        </div>
+        <div class="topbar-actions">
+            <button class="btn btn-ghost btn-sm" onclick="openImport()">⊕ Import dữ liệu</button>
+            <button class="btn btn-primary btn-sm" onclick="openNewMeeting()">+ Tạo cuộc họp</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <!-- PAGE DASHBOARD -->
+        <div class="page active" id="page-dashboard">
+            <div class="stats-row">
+                <div class="stat-card">
+                    <div class="sc-label">Tổng cuộc họp</div>
+                    <div class="sc-val" id="ds-total">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="sc-label">Sẵn sàng</div>
+                    <div class="sc-val" id="ds-ready" style="color:var(--ready)">0</div>
+                    <div class="pbar"><div class="pbar-fill pbar-teal" id="pb-ready" style="width:0%"></div></div>
+                </div>
+                <div class="stat-card">
+                    <div class="sc-label">Chờ xử lý</div>
+                    <div class="sc-val" id="ds-pending" style="color:var(--pending)">0</div>
+                    <div class="pbar"><div class="pbar-fill pbar-amber" id="pb-pending" style="width:0%"></div></div>
+                </div>
+                <div class="stat-card">
+                    <div class="sc-label">Không đủ điều kiện</div>
+                    <div class="sc-val" id="ds-unsat" style="color:var(--unsat)">0</div>
+                    <div class="pbar"><div class="pbar-fill pbar-red" id="pb-unsat" style="width:0%"></div></div>
+                </div>
+            </div>
+            <div class="grid2">
+                <div>
+                    <div class="section-header"><span class="section-title">📅 Cuộc họp hôm nay</span></div>
+                    <div id="dash-meetings-list"></div>
+                </div>
+                <div>
+                    <div class="section-header"><span class="section-title">🤖 Agent Activity</span></div>
+                    <div id="dash-log"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE MEETINGS -->
+        <div class="page" id="page-meetings">
+            <div style="display:flex;gap:8px;margin-bottom:16px">
+                <input class="input" style="flex:1" placeholder="🔍 Tìm cuộc họp..." id="meeting-search" oninput="filterMeetings()">
+                <select class="select" style="width:160px" id="meeting-filter" onchange="filterMeetings()">
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="ready">Sẵn sàng</option>
+                    <option value="pending">Chờ xử lý</option>
+                    <option value="unsat">Không đủ điều kiện</option>
+                </select>
+            </div>
+            <div id="meetings-list"></div>
+        </div>
+
+        <!-- PAGE RULES -->
+        <div class="page" id="page-rules">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('rules','rule-list',this)">📋 Quy tắc hiện tại</button>
+                <button class="tab" onclick="switchTab('rules','rule-new',this)">✨ Tạo quy tắc mới</button>
+                <button class="tab" onclick="switchTab('rules','rule-template',this)">📚 Mẫu quy tắc</button>
+            </div>
+            
+            <!-- Rule List Tab -->
+            <div id="rule-list">
+                <div id="rules-list-container"></div>
+            </div>
+            
+            <!-- Create New Rule Tab -->
+            <div id="rule-new" style="display:none">
+                <div class="card">
+                    <div class="form-group">
+                        <label class="label">🏷️ TÊN QUY TẮC</label>
+                        <input class="input" id="rule-name" placeholder="Ví dụ: Quy tắc họp tài chính">
+                    </div>
+                    <div class="form-group">
+                        <label class="label">📝 MÔ TẢ BẰNG NGÔN NGỮ TỰ NHIÊN</label>
+                        <textarea class="textarea" id="rule-desc" rows="3" placeholder="Ví dụ: Chỉ cho phép họp khi báo cáo tài chính đã được CFO duyệt, slide đã có trên Drive, và tất cả thành viên đã xác nhận tham dự."></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="label">🔧 ĐIỀU KIỆN (THÊM TỪNG DÒNG)</label>
+                        <div id="rule-conditions-container"></div>
+                        <button class="btn btn-ghost btn-sm" onclick="addCondition()" style="margin-top:8px;">+ Thêm điều kiện</button>
+                    </div>
+                    
+                    <div class="form-group" id="rule-apply-container">
+                        <label class="label">🎯 ÁP DỤNG CHO LOẠI HỌP</label>
+                        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                            <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" value="Họp tài chính"> Họp tài chính</label>
+                            <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" value="Sprint Review"> Sprint Review</label>
+                            <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" value="Họp dự án"> Họp dự án</label>
+                            <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" value="Họp ra quyết định"> Họp ra quyết định</label>
+                            <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" value="Tất cả"> Tất cả</label>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top:20px">
+                        <button class="btn btn-primary" onclick="saveRule()">💾 Lưu quy tắc</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Templates Tab -->
+            <div id="rule-template" style="display:none">
+                <div class="grid2" id="template-container"></div>
+            </div>
+        </div>
+
+        <!-- PAGE VERIFY -->
+        <div class="page" id="page-verify">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('verify','v-input',this)">📝 Nhập dữ liệu</button>
+                <button class="tab" id="v-result-tab" onclick="switchTab('verify','v-result',this)" style="opacity:0.4; pointer-events:none">📊 Kết quả</button>
+            </div>
+
+            <div id="v-input">
+                <div class="grid2" style="gap:24px">
+                    <div>
+                        <div class="form-group">
+                            <label class="label">Tên cuộc họp</label>
+                            <input class="input" id="v-name" placeholder="Ví dụ: Review Q3 Budget">
+                        </div>
+                        <div class="form-group">
+                            <label class="label">Thời gian</label>
+                            <input class="input" type="datetime-local" id="v-time">
+                        </div>
+                        <div class="form-group">
+                            <label class="label">Loại cuộc họp</label>
+                            <select class="select" id="v-type">
+                                <option>Họp tài chính</option>
+                                <option>Sprint Review</option>
+                                <option>Họp ra quyết định</option>
+                                <option>Họp dự án</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="label">Thành viên tham dự (mỗi dòng 1 người)</label>
+                            <textarea class="textarea" id="v-members" style="height: 120px;" 
+                                placeholder="Nguyễn Văn A – CEO&#10;Trần Thị B – CFO&#10;Lê Văn C – PM"></textarea>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="form-group">
+                            <label class="label">Trạng thái tài liệu</label>
+                            <textarea class="textarea" id="v-docs" style="height: 100px;"
+                                placeholder="Q3_Report.xlsx – Đã cập nhật&#10;Budget_Slide.pptx – Chưa có"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="label">Trạng thái phê duyệt</label>
+                            <textarea class="textarea" id="v-approvals" style="height: 100px;"
+                                placeholder="CFO – Đã duyệt&#10;CEO – Chờ duyệt"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="label">Quy tắc áp dụng</label>
+                            <select class="select" id="v-rule">
+                                <option value="">-- Chọn quy tắc áp dụng --</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div style="display:flex; gap:12px; margin-top:20px; align-items: center;">
+                    <button class="btn btn-primary" style="padding: 12px 24px;" onclick="runVerify()">⚡ Chạy thẩm định AI</button>
+                    <button class="btn btn-ghost" onclick="pasteData()">📋 Paste dữ liệu nhanh</button>
+                </div>
+            </div>
+
+            <div id="v-result" style="display:none">
+                <div class="card" style="margin-bottom: 20px; border-left: 4px solid var(--teal);">
+                    <div style="display:flex; align-items:center; gap:24px; padding: 10px;">
+                        <div class="readiness-circle" style="position:relative;">
+                            <svg width="80" height="80">
+                                <circle cx="40" cy="40" r="35" fill="none" stroke="var(--bg3)" stroke-width="6"/>
+                                <circle cx="40" cy="40" r="35" fill="none" stroke="var(--teal)" stroke-width="6" 
+                                    id="v-circle" stroke-dasharray="220" stroke-dashoffset="220" style="transition:0.8s" stroke-linecap="round"/>
+                            </svg>
+                            <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column;">
+                                <span id="v-score-num" style="font-weight:700; font-size:1.2rem;">0%</span>
+                                <span style="font-size:0.6rem; color:var(--text3)">SCORE</span>
+                            </div>
+                        </div>
+                        <div style="flex:1">
+                            <div id="v-verdict-title" style="font-size:1.1rem; font-weight:600; margin-bottom:4px">Đang phân tích...</div>
+                            <div id="v-verdict-sub" style="font-size:0.85rem; color:var(--text2)">AI Agent đang xác nhận các mệnh đề logic LTL...</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid2" style="gap:20px">
+                    <div class="card">
+                        <div class="label">✅ Kết quả kiểm tra điều kiện</div>
+                        <div id="v-check-list" style="margin-top:15px"></div>
+                    </div>
+                    <div class="card">
+                        <div class="label">🧠 Agent Reasoning Log</div>
+                        <div id="v-reasoning-log" style="margin-top:15px; font-family:var(--mono); font-size:0.75rem;"></div>
+                    </div>
+                </div>
+                <div style="margin-top:20px; display:flex; gap:12px">
+                    <button class="btn btn-primary" onclick="saveToDashboard()">💾 Lưu vào hệ thống</button>
+                    <button class="btn btn-ghost" onclick="resetVerify()">🔄 Thẩm định lại</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE AGENT LOG -->
+        <div class="page" id="page-log">
+            <div style="margin-bottom:16px;">
+                <div class="label">📋 Lịch sử hoạt động của AI Agent</div>
+            </div>
+            <div id="log-container" class="card" style="font-family:var(--mono); font-size: 0.8rem; padding:0; overflow:hidden;"></div>
+        </div>
+    </div>
+</main>
+
+<!-- DETAIL PANEL (Right Sidebar) -->
+<div class="detail-panel" id="detail-panel">
+    <div class="dp-header">
+        <button class="dp-close" onclick="closeDetail()">✕</button>
+        <div id="dp-title"></div>
+        <div id="dp-badge"></div>
+    </div>
+    <div class="dp-body" id="dp-body"></div>
+    <div class="dp-footer" id="dp-footer"></div>
+</div>
+
+<!-- MODAL CREATE MEETING -->
+<div class="modal-overlay" id="modal-meeting">
+    <div class="modal">
+        <h3>✨ Tạo cuộc họp mới</h3>
+        <div class="form-group"><label class="label">Tên cuộc họp</label><input class="input" id="nm-name" placeholder="Nhập tên cuộc họp"></div>
+        <div class="grid2">
+            <input class="input" type="datetime-local" id="nm-time">
+            <select class="select" id="nm-type">
+                <option>Họp tài chính</option>
+                <option>Sprint Review</option>
+                <option>Họp ra quyết định</option>
+                <option>Họp dự án</option>
+            </select>
+        </div>
+        <div class="form-group"><label class="label">Thành viên (cách nhau bằng dấu phẩy)</label><input class="input" id="nm-members" placeholder="Nguyễn Văn A, Trần Thị B"></div>
+        <div style="display:flex; gap:12px; justify-content:flex-end; margin-top:20px;">
+            <button class="btn btn-ghost" onclick="document.getElementById('modal-meeting').classList.remove('open')">Hủy</button>
+            <button class="btn btn-primary" onclick="saveMeeting()">Lưu & Thẩm định</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL RULE DETAIL -->
+<div class="modal-overlay" id="modal-rule-detail">
+    <div class="modal" style="max-width:500px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <h3 id="rule-detail-name" style="color:var(--accent);">📋 Chi tiết quy tắc</h3>
+            <button class="btn btn-ghost btn-sm" onclick="closeRuleDetail()">✕</button>
+        </div>
+        <div class="form-group">
+            <label class="label">📝 Mô tả</label>
+            <div id="rule-detail-desc" style="color:var(--text2); padding:8px; background:var(--bg3); border-radius:8px;"></div>
+        </div>
+        <div class="form-group">
+            <label class="label">🔧 Điều kiện</label>
+            <div id="rule-detail-conditions"></div>
+        </div>
+        <div class="form-group">
+            <label class="label">🎯 Áp dụng cho</label>
+            <div id="rule-detail-apply" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+        </div>
+        <div style="text-align:right; margin-top:20px;">
+            <button class="btn btn-primary btn-sm" onclick="closeRuleDetail()">Đóng</button>
+        </div>
+    </div>
+</div>
+
+<!-- TOAST NOTIFICATION -->
+<div class="toast" id="toast">
+    <span id="toast-icon"></span> 
+    <span id="toast-msg"></span>
+</div>
+
+<!-- SCRIPTS -->
+<script src="js/utils.js"></script>
+<script src="js/data.js"></script>
+<script src="js/logger.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/app.js"></script>
+
+<script>
+    // Khởi tạo thêm khi DOM load
+    document.addEventListener('DOMContentLoaded', function() {
+        // Set default datetime for meeting and verify
+        const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 16);
+        if(document.getElementById('nm-time')) document.getElementById('nm-time').value = tomorrow;
+        if(document.getElementById('v-time')) document.getElementById('v-time').value = tomorrow;
+        
+        // Load rules into select dropdown
+        if(typeof loadRulesToSelect === 'function') loadRulesToSelect();
+        
+        // Render templates if available
+        if(typeof renderTemplates === 'function') renderTemplates();
+        
+        // Add sample condition if container is empty
+        if(document.getElementById('rule-conditions-container') && 
+           document.getElementById('rule-conditions-container').children.length === 0) {
+            addCondition();
+        }
+        
+        // Welcome log
+        if(typeof addAgentLog === 'function') {
+            addAgentLog("🤖 MeetWise Agent đã sẵn sàng", 'success');
+        }
+    });
+    
+    // Fix cho switchTab nếu chưa có
+    if(typeof window.switchTab === 'undefined') {
+        window.switchTab = function(page, tabId, btn) {
+            const parent = document.getElementById(`page-${page}`);
+            if(!parent) return;
+            parent.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            
+            if(page === 'rules') {
+                const sections = ['rule-list', 'rule-new', 'rule-template'];
+                sections.forEach(id => {
+                    const el = document.getElementById(id);
+                    if(el) el.style.display = (id === tabId) ? 'block' : 'none';
+                });
+                if(tabId === 'rule-template' && typeof renderTemplates === 'function') renderTemplates();
+            } else if(page === 'verify') {
+                const sections = ['v-input', 'v-result'];
+                sections.forEach(id => {
+                    const el = document.getElementById(id);
+                    if(el) el.style.display = (id === tabId) ? 'block' : 'none';
+                });
+            }
+        };
+    }
+    
+    // Fix cho navigate nếu chưa có
+    if(typeof window.navigate === 'undefined') {
+        window.navigate = function(pageId, btn) {
+            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+            const target = document.getElementById('page-' + pageId);
+            if(target) target.style.display = 'block';
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            btn.classList.add('active');
+            
+            const titles = { dashboard: 'Dashboard', meetings: 'Cuộc họp', rules: 'Quy tắc', verify: 'Thẩm định', log: 'Agent Log' };
+            const titleEl = document.getElementById('topbar-title');
+            if(titleEl) titleEl.textContent = titles[pageId] || pageId;
+            
+            if(pageId === 'meetings' && typeof renderMeetings === 'function') renderMeetings();
+            if(pageId === 'rules' && typeof renderRules === 'function') renderRules();
+            if(pageId === 'log' && typeof renderLog === 'function') renderLog();
+            if(pageId === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
+            if(pageId === 'verify' && typeof loadRulesToSelect === 'function') loadRulesToSelect();
+        };
+    }
+    
+    // Fix filterMeetings
+    window.filterMeetings = function() {
+        if(typeof renderMeetings === 'function') renderMeetings();
+    };
+    
+    // Fix openImport
+    window.openImport = function() {
+        window.toast("📥 Tính năng import đang phát triển", "info");
+    };
+    
+    // Fix closeDetail
+    window.closeDetail = function() {
+        const panel = document.getElementById('detail-panel');
+        if(panel) panel.classList.remove('open');
+    };
+</script>
+</body>
+</html>
