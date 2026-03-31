@@ -1,4 +1,5 @@
 MeetWise AI Agent Validator là một giải pháp thông minh giúp kiểm chứng và tối ưu hóa hiệu suất của các AI Agent trong các buổi họp hoặc quy trình làm việc. Dự án tập trung vào tính chính xác, minh bạch và khả năng tương tác mượt mà.
+
 Tính năng nổi bật
 AI Validation: Kiểm chứng độ chính xác của các phản hồi từ AI Agent.
 
